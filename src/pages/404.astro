@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../consts';
+---
+<Base title="Page not found">
+  <section class="hero">
+    <h1>That page isn't here.</h1>
+    <p>It may have moved. <a href={url()}>See all articles</a>.</p>
+  </section>
+</Base>

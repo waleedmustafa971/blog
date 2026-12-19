@@ -1,0 +1,9 @@
+---
+// Wraps a fenced code block with a filename bar. <CodeTitle name="detect.py"> ```python ... ``` </CodeTitle>
+interface Props { name: string }
+const { name } = Astro.props;
+---
+<div class="code-block">
+  <div class="code-title"><span>{name}</span></div>
+  <slot />
+</div>

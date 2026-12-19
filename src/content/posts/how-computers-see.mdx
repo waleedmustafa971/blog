@@ -1,0 +1,303 @@
+---
+title: How computers see, and how I taught one to read licence plates
+description: My first article. A plain-language tour of computer vision, from how a photo becomes numbers to how a network learns from them, and what went wrong when I built a plate reader for a gate in Dubai.
+pubDate: 2026-12-19
+tags: [Computer vision, AI, Machine learning]
+cover: images/posts/how-computers-see/cover.png
+coverAlt: A car at a gate with detection boxes around the car and its licence plate, and the title How computers see
+---
+import Illustration from '../../components/Illustration.astro';
+import Callout from '../../components/Callout.astro';
+import PullQuote from '../../components/PullQuote.astro';
+import CodeTitle from '../../components/CodeTitle.astro';
+
+This is my first article, so a short introduction first. My name is Waleed, and I'm a software engineer in Dubai. Most of my work is mobile apps and backends, and more and more of it is AI. I've decided to write one technical article every week, about something I've built or something I want to understand better.
+
+For the first one I picked computer vision, the part of AI that works with images and video. At work I built a system that reads the licence plates of cars arriving at a gate, in Arabic and English, and records the colour of each car. I'll use that project as the example all the way through.
+
+My goal is that you can read this without any background in maths or programming. There are a few formulas, because I think they are less scary than people expect, but each one is explained in normal words right after it. If you skip all of them, you can still follow the story.
+
+<Callout title="How to read this">
+The formulas sit in grey boxes, and the sentence after each one says what it means. The drawings carry most of the explanation, so take a moment with each of them.
+</Callout>
+
+## A photo is a table of numbers
+
+Start with what a camera actually gives a computer.
+
+A digital camera has a sensor covered in millions of tiny light detectors. Each one measures how much light landed on it and turns that into a number. In a black and white image the usual range is 0 to 255, where 0 is black and 255 is white. Why 255? Each value is stored in one byte, which is 8 bits, and 8 bits can hold 256 different values, from 0 to 255.
+
+Each of those measurements is one pixel. Put them in rows and columns and you have the image.
+
+<Illustration
+  name="pixels"
+  alt="A tiny 7 by 9 pixel image of the digit 7, next to the same grid written out as numbers. The dark strokes of the 7 are small numbers like 25 and 30, the background is 235."
+  caption="The same image twice: on the left as you see it, on the right as the computer stores it. The dark strokes of the 7 are the small numbers."
+/>
+
+Colour works the same way, three times over. Every pixel has a red value, a green value and a blue value, and your screen mixes them. A pixel from a red car might be 200 red, 30 green and 40 blue.
+
+<Illustration
+  name="rgb"
+  alt="A red square equals three bars: red at 200, green at 30, blue at 40. Below, a Full HD frame is 1920 by 1080 pixels times 3, which is 6,220,800 numbers."
+  caption="A colour pixel stores three brightness values, one each for red, green and blue."
+/>
+
+Look again at the last line of that drawing. One frame from an ordinary Full HD camera is more than six million numbers. The computer never receives "a car". It receives six million numbers, and somewhere in them are the ones that make up a car.
+
+This is why vision is hard. If a cloud passes over the sun, nearly every number in the image changes, but it is still the same car. If the car rolls forward half a metre, the numbers that described it are now in different positions. Any rule you could write by hand, like "if the pixels in this area are dark, it's a car", breaks the moment anything changes. So instead of writing the rules ourselves, we let the computer learn them from examples. Before we get to the learning, we need one small mathematical tool.
+
+## Finding edges with multiply and add
+
+When you look at a licence plate, the first thing your eyes pick up is the outline: the border of the plate and the strokes of each character. In an image, an edge is simply a place where the numbers jump, from dark to bright or from bright to dark.
+
+To find edges, computers use a filter. A filter is a small grid of numbers, usually 3 by 3. You place it over a part of the image, multiply each pixel by the filter number sitting on top of it, and add the nine results together. Then you slide the filter one pixel to the right and do it again, across the whole image.
+
+<Illustration
+  name="convolution"
+  alt="A 5 by 5 patch of pixels, dark (10) on the left two columns and bright (200) on the right. A 3 by 3 filter with -1, 0, 1 in each row sits over it. Each row gives 190, for a total of 570. On a flat area the same filter gives 0."
+  caption="A vertical edge filter on a patch where dark pixels (10) meet bright ones (200). The green square shows where the filter sits. On the edge the total is large. On a flat area it is zero."
+/>
+
+Look at what this filter does. Its left column is −1, its middle column is 0 and its right column is +1, so it is really computing "right side minus left side". Where both sides are the same, they cancel out and the answer is zero. Where the right is much brighter than the left, the answer is large. At every position in the image, the filter answers one question: is there a vertical edge here?
+
+Written as a formula:
+
+$$
+\text{output} = \sum_{i=1}^{9} w_i \times x_i
+$$
+
+The Greek letter Σ (sigma) means "add up". The $w_i$ are the nine numbers in the filter, called weights, and the $x_i$ are the nine pixels under it. Multiply them in pairs, then add the nine results. That's all it is.
+
+This sliding multiply and add has a name, convolution, and it gives the most common kind of vision network its name: the convolutional neural network, or CNN.
+
+Change the nine numbers and you detect something else. Turn the filter on its side and it finds horizontal edges. Other numbers find diagonal lines or small spots. For a long time, researchers designed filters like these by hand. The idea that took over around 2012 is that we stop choosing the numbers ourselves and let the network learn them.
+
+## From edges to cars
+
+A neural network is many filters arranged in layers. The first layer runs dozens of filters over the image, and each filter produces a new grid of numbers showing where it found its pattern. These grids are called feature maps.
+
+The second layer never looks at the photo. It looks at the feature maps from the first layer, and its filters learn to combine them. Two edges meeting at a right angle become a corner. A run of short edges that slowly bends becomes a curve. The layer after that combines corners and curves into parts: a circle that could be a wheel, a rectangle that could be a plate, the shape of a letter. By the last layers, there are filters that respond to whole objects.
+
+<Illustration
+  name="layers"
+  alt="Four panels from left to right. Early layers: short straight edges. Middle layers: corners and curves. Deeper layers: parts such as a wheel, a plate and characters. Last layers: a whole car with a plate."
+  caption="Each layer builds on the one before it. Nobody tells the network to look for wheels. It learns that wheels are useful for recognising cars."
+/>
+
+Nobody programs this structure in. When researchers look inside trained networks, they find edges in the early layers and object parts in the deep ones, because that turns out to be a useful way to break the problem down.
+
+### What a single neuron does
+
+Each number in a feature map comes from a tiny unit called a neuron. A neuron does two things. First, the multiply and add you already know: each input times its weight, all added up, plus one extra number called the bias. Then it passes the result through a very simple rule.
+
+<Illustration
+  name="neuron"
+  alt="Three inputs, 0.9, 0.2 and 0.5, are multiplied by weights 2.0, -1.0 and 0.5, added together with a bias of -0.5 to give 1.35, then passed through ReLU, which keeps it at 1.35."
+  caption="One neuron, with real numbers. The weights are what the network learns."
+/>
+
+$$
+\text{ReLU}(z) = \max(0, z)
+$$
+
+ReLU is the name of the rule, and it says: if the number is negative, replace it with zero, and if it's positive, leave it alone. It looks too simple to matter, but the network doesn't work without it. A chain of multiply and add steps, however long, can always be squashed into one single multiply and add step. On a graph, that's still a straight line, so a hundred layers of it would be no smarter than one. ReLU puts a bend in the line. With enough bends you can draw almost any shape, and that's what lets a network learn something as complicated as "this blob of pixels is the front of a car".
+
+Even the smallest versions of the models I used have millions of these weights. Nobody sets them by hand. They are learned.
+
+## How a network learns
+
+When a network is first created, all its weights are random. Show it a photo of a car and its answer is nonsense.
+
+Training fixes that with a loop. You show the network an image that a person has already labelled, for example a photo with a box drawn around the licence plate. The network makes its guess. Then you measure how wrong the guess was, as a single number called the loss. A big loss means very wrong, and zero would mean perfect.
+
+Then comes the part that makes it work. For every weight in the network, you work out which way to nudge it so the loss goes down a little. You nudge all of them, and show the next image.
+
+The usual way to picture this is a hiker on a mountain in thick fog, trying to get down to the valley. They can't see the valley, but they can feel which way the ground slopes under their feet. So they take a step downhill, feel the slope again, and take another step. The height of the ground is the loss, and the hiker's position is the value of the weights.
+
+<Illustration
+  name="descent"
+  alt="A U-shaped curve of loss against the value of one weight. A ball starts high on the left and takes five steps down towards the bottom, with the steps getting shorter as the slope flattens."
+  caption="Gradient descent with a single weight. The step size depends on the slope, so steps shrink as the ground flattens near the bottom."
+/>
+
+$$
+w_{\text{new}} = w_{\text{old}} - \eta \times \frac{\partial L}{\partial w}
+$$
+
+Reading it from left to right: the new value of a weight is its old value minus a small step. The fraction $\frac{\partial L}{\partial w}$ is the slope, meaning how much the loss $L$ changes if you nudge this weight $w$ a tiny bit. The minus sign makes you go downhill instead of up. And $\eta$ (the Greek letter eta) is the learning rate, which sets the size of each step. Set it too big and you jump right over the valley to the other side. Set it too small and training takes forever.
+
+A real network has millions of weights, so the mountain has millions of directions. Working out the slope for every single weight sounds impossible, but there's a neat trick for it called backpropagation. It starts at the output, where you know how wrong the answer was, and works backwards layer by layer, handing each layer its share of the blame. Mathematically, it's the chain rule from school calculus, applied many times.
+
+Do this over thousands of labelled images, many times over, and the random weights slowly turn into filters that find edges, then shapes, then plates.
+
+## YOLO: finding objects in one look
+
+So far I've talked about recognising what is in an image. A plate reader needs more than that. It needs to know where the plate is, so it can cut it out and read it. This is called object detection, and its answer is a box: a position, a size, a label and a confidence score.
+
+An early way to do detection was to slide a window across the image at many sizes and ask a classifier "is there a car in this window?" every time. That means running the network thousands of times for one photo, which is slow.
+
+YOLO, short for "You Only Look Once", did it differently when it was published in 2015. It runs the network over the whole image a single time. The output is a grid laid over the image, and each grid cell predicts whether an object's centre falls inside it, how big the box around that object is, and what kind of object it is.
+
+<Illustration
+  name="yolo-grid"
+  wide
+  alt="A drawing of a car at a gate barrier with a dashed grid over the whole image. The cell containing the car's centre is shaded. A green box labelled car 0.94 surrounds the car, and an orange box labelled plate 0.91 surrounds the licence plate."
+  caption="Detection on a gate camera frame. Each box comes with a label and a confidence between 0 and 1."
+/>
+
+Each box is just four numbers: the x and y of its centre, its width and its height. Next to it is a confidence between 0 and 1, which you can read as "how sure am I that something is really here". The versions I used, YOLOv8 and YOLO11, make these predictions at three grid sizes at once. A coarse grid suits big things like the car, and a fine grid suits small things like the plate.
+
+### Scoring a box
+
+How do you know if a box is good? You compare it with the box a person drew, using a measure called Intersection over Union, or IoU.
+
+<Illustration
+  name="iou"
+  alt="Two overlapping rectangles, the model's guess and the correct box. The overlap is shaded. IoU equals the overlap divided by the total area covered, here 15,750 divided by 40,250, which is 0.39."
+  caption="IoU compares two boxes with one number. This guess overlaps the correct box, but not by much."
+/>
+
+$$
+\text{IoU} = \frac{\text{area of the overlap}}{\text{area covered by either box}}
+$$
+
+If the two boxes match exactly, the overlap and the total area are the same, so IoU is 1. If they don't touch, the overlap is zero and so is IoU. During training, IoU is part of how the model's mistakes are measured. After training it has one more job: cleaning up duplicates.
+
+Neighbouring cells and the different grid sizes all make guesses, so the same plate usually ends up with several boxes around it. The fix is called non-maximum suppression. Take the box with the highest confidence. Throw away every other box that overlaps it by more than a chosen IoU. Repeat with whatever is left.
+
+<Illustration
+  name="nms"
+  alt="Left: a licence plate with four overlapping boxes scored 0.91, 0.87, 0.62 and 0.55. Right: the same plate with only the 0.91 box left."
+  caption="Non-maximum suppression keeps the most confident box and drops the ones that overlap it."
+/>
+
+## Reading the characters
+
+Once YOLO has found the plate, the program cuts those pixels out of the frame and hands the small image to an OCR library. OCR stands for optical character recognition, which means turning a picture of text into actual text. I used EasyOCR, which works in two stages. First it finds the areas of the image that contain text, and then a recognition model reads each one.
+
+The reading step is clever. The model doesn't look for letters one at a time. It slices the strip of text into thin vertical columns and predicts a character for every column, while looking at the neighbouring columns on both sides for context. Since one character is wider than one column, the same letter comes out several times in a row. A rule called CTC, short for connectionist temporal classification, cleans that up.
+
+<Illustration
+  name="ctc"
+  wide
+  alt="A plate reading A 5 0 0 3 3 is cut into 14 slices. Each slice gets a guess: A, A, blank, 5, blank, 0, 0, blank, 0, blank, 3, 3, blank, 3. Merging repeats and then removing blanks gives A50033."
+  caption="How the OCR turns column-by-column guesses into a plate number."
+/>
+
+The rule has two steps: merge repeated neighbours, then delete the blanks. The blank is the small detail that makes it work, because it's the only way the model can say "two zeros" instead of "one wide zero". It also explains a mistake you see in real OCR output. If the model misses the blank between two identical digits, they merge, and a digit disappears.
+
+## How I built the plate reader
+
+Now the project itself. The cameras sit at a gate, at the entrance to a parking area. A car pulls up, the camera captures frames, and the system has to return the plate number and the colour of the car while the driver waits at the barrier.
+
+<Illustration
+  name="pipeline"
+  alt="Five steps in a row: camera at the gate, YOLO finds the vehicle and plate, crop the plate pixels, EasyOCR reads the characters, plate number and colour."
+  caption="The pipeline, from camera frame to result."
+/>
+
+The first decision was the model. A YOLO model downloaded off the shelf already knows what a car looks like, because it was trained on a large public dataset that includes cars, buses and trucks. It has no idea what a UAE licence plate is, though. So I fine-tuned it: I took the pretrained model and continued training it on our own labelled images, where every plate had a box drawn around it by hand.
+
+Fine-tuning works because of the layers from earlier. The early layers of a pretrained model already detect edges, corners and shapes, and those are just as useful for plates as for anything else. Training only has to teach the later layers the new idea. It's like hiring a driver who already knows how to drive and teaching them the routes in your city, rather than starting with someone who has never sat in a car. That's why fine-tuning needs far fewer images and much less time than training from zero.
+
+Here's a stripped-down sketch of the core loop. It isn't the production code, but it shows the shape of it:
+
+<CodeTitle name="plate_reader.py (simplified)">
+
+```python
+import cv2
+import easyocr
+from ultralytics import YOLO
+
+detector = YOLO("plates.pt")          # YOLO fine-tuned on our labelled images
+reader = easyocr.Reader(["ar", "en"])  # read Arabic and English
+
+frame = cv2.imread("gate_frame.jpg")
+result = detector(frame)[0]
+
+for box in result.boxes:
+    if float(box.conf) < 0.5:          # skip weak guesses
+        continue
+    x1, y1, x2, y2 = map(int, box.xyxy[0])  # box corners, in pixels
+    plate = frame[y1:y2, x1:x2]             # cut the plate out of the frame
+    for _, text, confidence in reader.readtext(plate):
+        print(text, round(confidence, 2))
+```
+
+</CodeTitle>
+
+## The problems I ran into
+
+### Eleven seconds per car
+
+The first version ran the models in the cloud. It worked, but each vehicle took about 11 seconds from camera to answer. Eleven seconds doesn't sound like much until you're the driver sitting in front of a closed barrier.
+
+The fix was to move inference, the part where the trained model makes its predictions, onto a PC with an NVIDIA graphics card on site. Processing time dropped to 3 to 4 seconds per vehicle.
+
+<Illustration
+  name="latency"
+  alt="Bar chart of time to process one vehicle: about 11 seconds in the cloud, 3 to 4 seconds on a local GPU PC."
+  caption="Same models, different place to run them."
+/>
+
+Two things changed. The first is distance. In the cloud setup, every frame had to leave the site, travel to a data centre and come back with an answer. On a local machine, the images never leave the building.
+
+The second is the graphics card itself, and why vision runs so well on one. Almost everything a vision network does is multiply and add, repeated billions of times per image. The important detail is that those calculations don't depend on each other: the result for one corner of the image doesn't need the result from the opposite corner. A normal processor has a handful of powerful cores that work through the calculations a few at a time. A graphics card has thousands of smaller cores built to run the same calculation on lots of numbers at once. It was designed to draw the pixels of video games, which turns out to be almost the same job.
+
+### Night, glare and headlights
+
+The second problem was light. At a gate, cars face the camera, so their headlights shine straight into it. Licence plates are also made to reflect light so they can be read at night, which means that at the wrong angle the plate throws a bright patch straight back into the lens.
+
+<Illustration
+  name="glare"
+  wide
+  alt="Left: a plate at night between two bright headlights, with a reflection washing out its last digits. Right: a graph where the saved pixel value rises with the light, then stays flat at 255 no matter how much brighter the light gets."
+  caption="Left: what the camera sees. Right: why the washed-out digits can't be recovered."
+/>
+
+The graph on the right is the key. A pixel can only count up to 255. Any light brighter than that is also saved as 255, so a reflection twice as bright as the sensor can handle looks exactly like one that is ten times too bright. Photographers call this clipping. Under a strong reflection, the dark strokes of a digit and the white plate around them can both end up as 255, and then there is nothing left in the numbers to find.
+
+<PullQuote>No model, however well trained, can read information that was never recorded.</PullQuote>
+
+Night also brings the opposite problem in the dark parts of the frame. So little light reaches the sensor that the camera boosts the signal, and the random noise gets boosted with it. Edges get fuzzy and small characters start to break apart.
+
+On a clean dataset of daytime photos, plate recognition looks like a solved problem. At a real gate at night it isn't. The first thing that helps is training on the hard cases. If every training image was taken in daylight, the model learns nothing about night, so night shots and glare need to be in the labelled data too.
+
+It also helps that a car at a barrier stays in view for a few seconds. The system doesn't have to bet everything on one frame. It can read several and keep the read it's most confident about. And some of the fix belongs at the camera, not in the code. Exposure and camera angle decide whether the plate gets clipped in the first place, and software can't repair a pixel that's already at 255.
+
+### Arabic
+
+The third problem was reading Arabic. Most OCR models see far more Latin text than Arabic during training, and Arabic has a few features that make it harder.
+
+<Illustration
+  name="arabic"
+  wide
+  alt="The Eastern Arabic digits zero to nine with their Western equivalents. Zero is a dot, five looks like a Latin 0, seven looks like V and eight looks like an upside-down V. Below, the letters ba, ta, tha and nun have the same body and differ only in their dots."
+  caption="Look-alike digits and letters that differ only by dots."
+/>
+
+Some Arabic digits look a lot like Latin letters and digits. The Arabic five (<bdi lang="ar">٥</bdi>) is a small round shape, very close to a Latin zero. The Arabic seven (<bdi lang="ar">٧</bdi>) and eight (<bdi lang="ar">٨</bdi>) look like a V and an upside-down V, and the Arabic zero (<bdi lang="ar">٠</bdi>) is just a dot, which is easy to confuse with a speck of dirt or a screw on the plate frame. On a plate that mixes Arabic and English, the model can't always tell which alphabet a shape belongs to.
+
+Arabic letters also depend on their dots. <bdi lang="ar">ب</bdi>, <bdi lang="ar">ت</bdi> and <bdi lang="ar">ث</bdi> have exactly the same body and differ only in the number and position of their dots. A dot is a few pixels wide, which is exactly the kind of detail that glare, dirt or a blurry frame destroys. On top of that, Arabic is written right to left while numbers inside Arabic text run left to right, so even the order of the characters in the output needs care.
+
+One idea that helps with this kind of error is checking the result against what a valid plate looks like. Plates follow known formats, with certain kinds of characters in certain positions. If the OCR returns a V where only a digit can appear, the most likely truth is the Arabic seven. A read that doesn't match any valid format can be rejected, and the system can try the next frame instead.
+
+> All models are wrong, but some are useful.
+>
+> <cite>George Box, statistician</cite>
+
+That line fits vision systems well. The model will never read every plate perfectly. The useful question is what the system does when it isn't sure.
+
+## If you want to try this yourself
+
+You can build a basic version of everything in this article on a laptop. The Ultralytics library gives you YOLO models and a training command in a few lines of Python, and EasyOCR reads more than 80 languages, Arabic included. My advice is to collect and label your own images early, from the real place where the system will run, at different times of day. Most of the problems I've described only show up outside the lab.
+
+If you want to go deeper:
+
+- [The original YOLO paper](https://arxiv.org/abs/1506.02640) by Joseph Redmon and others, from 2015.
+- [3Blue1Brown's series on neural networks](https://www.3blue1brown.com/topics/neural-networks), the clearest visual explanation of gradient descent and backpropagation I know of.
+- [Sequence Modeling with CTC](https://distill.pub/2017/ctc/) on Distill, for the full version of the reading step.
+- The [Ultralytics docs](https://docs.ultralytics.com/) and [EasyOCR on GitHub](https://github.com/JaidedAI/EasyOCR), if you want to start building.
+
+That's the first one. There will be a new article every week. If any part of this was confusing, I'd like to know, because that tells me what to explain better next time.

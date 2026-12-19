@@ -1,0 +1,14 @@
+---
+// An image from public/ with a caption. <Figure src="images/x.png" alt="..." caption="..." />
+import { url } from '../consts';
+interface Props { src: string; alt: string; caption?: string; wide?: boolean; width?: number; height?: number }
+const { src, alt, caption, wide = false, width, height } = Astro.props;
+---
+<figure class={wide ? 'wide' : undefined}>
+  <div class="figure-frame">
+    <img src={url(src)} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+  </div>
+  {(caption || Astro.slots.has('default')) && (
+    <figcaption>{caption}<slot /></figcaption>
+  )}
+</figure>

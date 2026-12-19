@@ -1,0 +1,23 @@
+---
+import { url, formatDate, readingMinutes } from '../consts';
+import { tagSlug, type Post } from '../lib';
+interface Props { posts: Post[] }
+const { posts } = Astro.props;
+---
+<ul class="post-list">
+  {posts.map((p) => (
+    <li>
+      <div class="meta">
+        <time datetime={p.data.pubDate.toISOString()}>{formatDate(p.data.pubDate)}</time>
+        <div>{readingMinutes(p.body)} min read</div>
+      </div>
+      <div>
+        <h2><a href={url(`posts/${p.id}/`)}>{p.data.title}</a></h2>
+        <p>{p.data.description}</p>
+        <ul class="tags">
+          {p.data.tags.map((t) => <li><a href={url(`tags/${tagSlug(t)}/`)}>{t}</a></li>)}
+        </ul>
+      </div>
+    </li>
+  ))}
+</ul>

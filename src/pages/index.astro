@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import { getPosts } from '../lib';
+import { PORTFOLIO, GITHUB, LINKEDIN, url } from '../consts';
+const posts = await getPosts();
+---
+<Base>
+  <section class="hero">
+    <h1>One technical article a week, in plain language.</h1>
+    <p>I'm Waleed, a software engineer in Dubai. I write about what I build and what I'm learning: computer vision, AI agents, mobile and web. Each post explains the reasoning and the maths behind it, so you can follow along without a technical background.</p>
+    <p class="links">
+      <a href={PORTFOLIO}>Portfolio</a>
+      <a href={GITHUB}>GitHub</a>
+      <a href={LINKEDIN}>LinkedIn</a>
+      <a href={url('rss.xml')}>RSS feed</a>
+    </p>
+  </section>
+  <h2 class="label">Articles</h2>
+  <PostList posts={posts} />
+</Base>

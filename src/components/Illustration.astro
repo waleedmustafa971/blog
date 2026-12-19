@@ -1,0 +1,16 @@
+---
+// Inlines an SVG from src/assets/illustrations so it follows the light/dark theme.
+// <Illustration name="pixels" alt="..." caption="..." />
+interface Props { name: string; alt: string; caption?: string; wide?: boolean }
+const { name, alt, caption, wide = false } = Astro.props;
+const files = import.meta.glob('../assets/illustrations/*.svg', { query: '?raw', import: 'default', eager: true });
+const raw = files[`../assets/illustrations/${name}.svg`] as string | undefined;
+if (!raw) throw new Error(`Illustration not found: ${name}`);
+const svg = raw
+  .replace(/<\?xml[^>]*>\s*/, '')
+  .replace('<svg ', `<svg class="ill" role="img" aria-label="${alt.replace(/"/g, '&quot;')}" `);
+---
+<figure class={wide ? 'wide' : undefined}>
+  <div class="figure-frame" set:html={svg} />
+  {(caption || Astro.slots.has('default')) && <figcaption>{caption}<slot /></figcaption>}
+</figure>

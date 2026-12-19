@@ -1,0 +1,68 @@
+---
+import 'katex/dist/katex.min.css';
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPosts, tagSlug } from '../../lib';
+import { url, formatDate, readingMinutes, AUTHOR, LINKEDIN, GITHUB } from '../../consts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2);
+const d = post.data;
+---
+<Base
+  title={d.title}
+  description={d.description}
+  image={d.cover}
+  imageAlt={d.coverAlt}
+  type="article"
+  publishedTime={d.pubDate.toISOString()}
+  modifiedTime={d.updatedDate?.toISOString()}
+  tags={d.tags}
+>
+  <article>
+    <header class="post-header">
+      <p class="kicker">
+        {d.tags.map((t, i) => <>{i > 0 && ' · '}<a href={url(`tags/${tagSlug(t)}/`)}>{t}</a></>)}
+      </p>
+      <h1>{d.title}</h1>
+      <p class="dek">{d.description}</p>
+      <div class="byline">
+        <span>By <b>{AUTHOR}</b></span>
+        <time datetime={d.pubDate.toISOString()}>{formatDate(d.pubDate)}</time>
+        <span>{readingMinutes(post.body)} min read</span>
+        {d.updatedDate && <span>Updated {formatDate(d.updatedDate)}</span>}
+      </div>
+    </header>
+
+    {toc.length > 2 && (
+      <details class="toc" open>
+        <summary>In this article</summary>
+        <ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+      </details>
+    )}
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <footer class="post-footer">
+      <p>Thanks for reading. If something was unclear or wrong, tell me on <a href={LINKEDIN}>LinkedIn</a> or open an issue on <a href={GITHUB}>GitHub</a> and I'll fix it.</p>
+      <ul class="tags">
+        {d.tags.map((t) => <li><a href={url(`tags/${tagSlug(t)}/`)}>{t}</a></li>)}
+      </ul>
+      <div class="post-nav">
+        <span>{older && <a href={url(`posts/${older.id}/`)}>← {older.data.title}</a>}</span>
+        <span>{newer && <a href={url(`posts/${newer.id}/`)}>{newer.data.title} →</a>}</span>
+      </div>
+    </footer>
+  </article>
+</Base>
