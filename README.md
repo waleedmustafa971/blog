@@ -1,6 +1,6 @@
 # Blog
 
-Source for [waleedmustafa971.github.io/blog](https://waleedmustafa971.github.io/blog/), a weekly technical article. Built with [Astro](https://astro.build) and published to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
+Source for [waleedmustafa971.github.io/blog](https://waleedmustafa971.github.io/blog/), a technical article every Saturday. Built with [Astro](https://astro.build) and published to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
 
 ## Run it locally
 
@@ -11,6 +11,8 @@ npm run build      # static site in dist/
 ```
 
 ## Write a new post
+
+Read [WRITING.md](WRITING.md) first: it is the writing standard for every article. Start from [docs/post-template.mdx](docs/post-template.mdx).
 
 1. Add a file to `src/content/posts/`, for example `my-post.mdx`. The file name becomes the URL: `/blog/posts/my-post/`.
 2. Start it with frontmatter:

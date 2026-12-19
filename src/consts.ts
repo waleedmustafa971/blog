@@ -1,6 +1,6 @@
 export const SITE_TITLE = 'Waleed Mustafa · Blog';
 export const SITE_DESCRIPTION =
-  'A weekly technical article by Waleed Mustafa, a software engineer in Dubai: applied AI, computer vision, mobile and web, explained in plain language.';
+  'A technical article every Saturday by Waleed Mustafa, a software engineer in Dubai: applied AI, computer vision, mobile and web, explained in plain language.';
 export const AUTHOR = 'Waleed Mustafa';
 export const PORTFOLIO = 'https://waleedmustafa971.github.io/';
 export const GITHUB = 'https://github.com/waleedmustafa971';
